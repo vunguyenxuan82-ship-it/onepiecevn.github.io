@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>One Piece - Đại Chiến Thế Giới Mở (Hoàn Chỉnh + Kizaru, Crocodile, Garp)</title>
+  <style>
+    :root { --bg: #0a0a0a; --gold: #d4a017; --red: #c0392b; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; font-family: 'Segoe UI', sans-serif; overflow: hidden; user-select: none; cursor: crosshair; }
+    #gameCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+    #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 11; pointer-events: none; width: 44px; height: 44px; filter: drop-shadow(0 0 8px #ffaa00); }
+    #comboDisplay { position: fixed; top: 100px; right: 30px; z-index: 12; pointer-events: none; font-size: 38px; font-weight: 900; color: #ffd700; text-shadow: 0 0 20px #ff8800; }
+    #playerHPContainer { position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); z-index: 12; width: 280px; background: rgba(0,0,0,0.7); border: 2px solid #555; border-radius: 20px; padding: 4px 12px; }
+    #playerHPBar { height: 16px; background: linear-gradient(90deg, #2ecc71, #27ae60); border-radius: 10px; width: 100%; transition: width 0.2s; }
+    #playerHPText { text-align: center; color: #fff; font-weight: 700; font-size: 12px; }
+    #dummyHPContainer { position: fixed; top: 25px; left: 50%; transform: translateX(-50%); z-index: 12; width: 200px; background: rgba(0,0,0,0.7); border: 2px solid #555; border-radius: 14px; padding: 3px 10px; text-align: center; }
+    #dummyHPBar { height: 10px; background: linear-gradient(90deg, #e74c3c, #c0392b); border-radius: 8px; width: 100%; transition: width 0.2s; }
+    #dummyHPText { color: #fff; font-size: 11px; font-weight: 700; }
+    #bossHPContainer { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 12; width: 320px; background: rgba(0,0,0,0.85); border: 2px solid #ff4444; border-radius: 14px; padding: 4px 12px; text-align: center; display: none; }
+    #bossHPBar { height: 14px; background: linear-gradient(90deg, #8b0000, #ff0000); border-radius: 8px; width: 100%; transition: width 0.2s; }
+    #bossHPText { color: #ffaaaa; font-size: 13px; font-weight: 700; }
+    #dashIndicator { position: fixed; bottom: 180px; left: 50%; transform: translateX(-50%); z-index: 12; font-size: 20px; color: #00ffff; display: none; }
+    #selectScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 100; background: radial-gradient(ellipse at center, #1a1a2e, #0a0a10); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; }
+    #selectScreen h1 { font-size: 48px; color: #ffd700; text-shadow: 0 0 30px gold; }
+    #championGrid { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+    .champion-card { width: 150px; padding: 20px; background: rgba(30,30,50,0.9); border: 3px solid #555; border-radius: 18px; cursor: pointer; color: #fff; font-weight: 700; text-align: center; transition: 0.2s; }
+    .champion-card:hover { border-color: #ffd700; box-shadow: 0 0 35px gold; transform: translateY(-8px); }
+    #deathOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 90; background: rgba(180,0,0,0.6); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 20px; }
+    #deathOverlay h2 { font-size: 52px; color: #fff; }
+    #deathOverlay button { padding: 14px 40px; font-size: 20px; font-weight: 700; background: #222; color: #ffd700; border: 2px solid #ffd700; border-radius: 30px; cursor: pointer; }
+    #hud { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); z-index: 12; display: flex; gap: 28px; }
+    .skill-slot { width: 62px; height: 62px; background: rgba(20,20,30,0.85); border: 3px solid #444; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: #fff; position: relative; }
+    .skill-slot.ready { border-color: #ffd700; box-shadow: 0 0 20px gold; }
+    .skill-slot .cd-overlay { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.7); border-radius: 0 0 10px 10px; text-align: center; font-size: 13px; font-weight: 700; color: #f66; }
+  </style>
+</head>
+<body>
+  <div id="selectScreen">
+    <h1>⚔ CHỌN TƯỚNG ⚔</h1>
+    <div id="championGrid">
+      <div class="champion-card" data-champ="shanks">🔴<br>SHANKS</div>
+      <div class="champion-card" data-champ="whitebeard">⚪<br>RÂU TRẮNG</div>
+      <div class="champion-card" data-champ="bigmom">🟣<br>BIG MOM</div>
+      <div class="champion-card" data-champ="blackbeard">⚫<br>RÂU ĐEN</div>
+      <div class="champion-card" data-champ="enel">🔵<br>ENEL</div>
+      <div class="champion-card" data-champ="law">🔷<br>TRAFALGAR LAW</div>
+      <div class="champion-card" data-champ="fujitora">🟣<br>FUJITORA</div>
+      <div class="champion-card" data-champ="akainu">🔴🔴<br>AKAINU</div>
+      <div class="champion-card" data-champ="kizaru">💡<br>KIZARU</div>
+      <div class="champion-card" data-champ="crocodile">🏜️<br>CROCODILE</div>
+      <div class="champion-card" data-champ="garp">👊<br>GARP</div>
+    </div>
+  </div>
+  <div id="deathOverlay"><h2>💀 BẠN ĐÃ CHẾT 💀</h2><button id="respawnBtn">CHỌN LẠI TƯỚNG</button></div>
+  <svg id="crosshair" viewBox="0 0 40 40"><circle cx="20" cy="20" r="10" fill="none" stroke="#ffd700" stroke-width="2"/><circle cx="20" cy="20" r="3" fill="#ff4444"/></svg>
+  <div id="comboDisplay">0</div>
+  <div id="playerHPContainer"><div id="playerHPBar"></div><div id="playerHPText">20000 / 20000</div></div>
+  <div id="dummyHPContainer"><div id="dummyHPBar"></div><div id="dummyHPText">Dummy: 100000 / 100000</div></div>
+  <div id="bossHPContainer"><div id="bossHPBar"></div><div id="bossHPText">BOSS IMU: 1000000 / 1000000</div></div>
+  <div id="dashIndicator">Q DASH SẴN SÀNG</div>
+  <div id="hud">
+    <div class="skill-slot" id="slot1">1</div>
+    <div class="skill-slot" id="slot2">2</div>
+    <div class="skill-slot" id="slot3">3</div>
+    <div class="skill-slot" id="slot4">4</div>
+  </div>
+  <div id="gameCanvas"></div>
+
+  <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.157.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.157.0/examples/jsm/"}}</script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // ==================== GAME STATE ====================
+    const state = {
+      champion: null, playerHP: 20000, maxHP: 20000, dummyHP: 100000, maxDummy: 100000,
+      combo: 0, lastDmg: 0, active: false, cooldowns: {1:0,2:0,3:0,4:0},
+      enemies: [], particles: [], skyTarget: null, skyProgress: 0, skyTime: 1,
+      shakeIntensity: 0, shakeDuration: 0, bigMomCloud: null, bigMomSun: null,
+      boss: null, dashCooldown: 0, deadQueue: [],
+      bossRegenTimer: 0,
+      bossSkill4Triggered: { hp50: false, hp25: false, hp10: false },
+      pointerLocked: false
+    };
+    const champs = {
+      shanks: {name:'Shanks',color:0xc0392b,dmg:[5000,10000,15000,30000],cd:[3,6,10,22]},
+      whitebeard: {name:'Râu Trắng',color:0xecf0f1,dmg:[3000,5000,15000,40000],cd:[2.5,5,10,24]},
+      bigmom: {name:'Big Mom',color:0x9b59b6,dmg:[7000,5000,15000,25000],cd:[4,5,9,20]},
+      blackbeard: {name:'Râu Đen',color:0x1a1a1a,dmg:[10000,5000,14000,40000],cd:[3.5,4.5,11,26]},
+      enel: {name:'Enel',color:0x3498db,dmg:[3000,10000,15000,50000],cd:[2,5,12,28]},
+      law: {name:'Law',color:0x00bfff,dmg:[6000,8000,12000,35000],cd:[3,5,9,25]},
+      fujitora: {name:'Fujitora',color:0x9933cc,dmg:[6000,8000,14000,35000],cd:[3,5,10,25]},
+      akainu: {name:'Akainu',color:0xff3300,dmg:[8000,10000,15000,40000],cd:[3.5,5.5,11,26]},
+      kizaru: {name:'Kizaru',color:0xffff00,dmg:[4000,6000,14000,45000],cd:[2.5,4.5,10,28]},
+      crocodile: {name:'Crocodile',color:0xcdaa7d,dmg:[5000,7000,13000,35000],cd:[3,5,10,24]},
+      garp: {name:'Garp',color:0x4466aa,dmg:[6000,9000,16000,50000],cd:[3,4.5,11,30]}
+    };
+
+    // ==================== THREE.JS SETUP ====================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x4a4a4a);
+    scene.fog = new THREE.Fog(0x4a4a4a, 40, 200);
+    const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 1, 400);
+    camera.position.set(0, 18, 30);
+    const renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ReinhardToneMapping;
+    document.getElementById('gameCanvas').appendChild(renderer.domElement);
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.5, 0.4, 0.85);
+    bloom.threshold = 0.1; bloom.strength = 1.8; bloom.radius = 0.8;
+    composer.addPass(bloom);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.12;
+    controls.rotateSpeed = 0.6;
+    controls.zoomSpeed = 1.3;
+    controls.target.set(0, 2, 0);
+    controls.minDistance = 6;
+    controls.maxDistance = 55;
+    controls.maxPolarAngle = Math.PI * 0.8;
+    controls.enableRotate = false;
+    controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: null };
+
+    scene.add(new THREE.AmbientLight(0x445566, 1.3));
+    const sunLight = new THREE.DirectionalLight(0xffeedd, 2.2);
+    sunLight.position.set(30, 50, 20);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024,1024);
+    scene.add(sunLight);
+
+    // ==================== MAP ====================
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(130,130), new THREE.MeshStandardMaterial({color:0x666666}));
+    ground.rotation.x = -Math.PI/2; ground.position.y = -0.05; ground.receiveShadow = true; scene.add(ground);
+    for(let i=-60;i<=60;i+=6) for(let j=-60;j<=60;j+=6) {
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(5.8,5.8), new THREE.MeshStandardMaterial({color:(i/6+j/6)%2===0?0x5e5e5e:0x6c6c6c}));
+      t.rotation.x = -Math.PI/2; t.position.set(i+3,0,j+3); t.receiveShadow = true; scene.add(t);
+    }
+    for(let i=0;i<15;i++) {
+      const a = (i/15)*Math.PI*2, r = 45+Math.random()*18;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(3+Math.random()*5,6+Math.random()*14,3+Math.random()*5), new THREE.MeshStandardMaterial({color:0x777777}));
+      b.position.set(Math.cos(a)*r, 3, Math.sin(a)*r); b.castShadow = b.receiveShadow = true; scene.add(b);
+    }
+
+    // ==================== PLAYER & DUMMY ====================
+    const player = new THREE.Group();
+    player.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,3), new THREE.MeshStandardMaterial({color:0x3366cc})));
+    const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.55), new THREE.MeshStandardMaterial({color:0xffcc99}));
+    pHead.position.y = 3.2; player.add(pHead);
+    player.position.set(0,0,15); scene.add(player);
+
+    const dummy = new THREE.Group();
+    dummy.add(new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,3.5), new THREE.MeshStandardMaterial({color:0x888888})));
+    dummy.add(new THREE.Mesh(new THREE.SphereGeometry(0.6), new THREE.MeshStandardMaterial({color:0xaaaaaa}))).position.y=3.8;
+    dummy.position.set(5,0,0); scene.add(dummy);
+
+    // ==================== UTILS ====================
+    function sprite(color, size=1) {
+      const c = document.createElement('canvas'); c.width=c.height=64;
+      const ctx = c.getContext('2d'); ctx.beginPath(); ctx.arc(32,32,28,0,2*Math.PI);
+      ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 15; ctx.fill();
+      const mat = new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), blending:THREE.AdditiveBlending});
+      const sp = new THREE.Sprite(mat); sp.scale.set(size,size,1); return sp;
+    }
+    function lightning(from, to, color=0xff4444, dur=0.5, thick=0.15) {
+      const pts = [from.clone()]; const segs=10;
+      for(let i=1;i<segs;i++){const t=i/segs; const p=new THREE.Vector3().lerpVectors(from,to,t); p.x+=(Math.random()-0.5)*3; p.z+=(Math.random()-0.5)*3; p.y+=(Math.random()-0.5)*2; pts.push(p);}
+      pts.push(to.clone());
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const geo = new THREE.TubeGeometry(curve, 30, thick, 6, false);
+      const mat = new THREE.MeshBasicMaterial({color, blending:THREE.AdditiveBlending});
+      const bolt = new THREE.Mesh(geo, mat); bolt.userData={life:dur, maxLife:dur}; scene.add(bolt); state.particles.push(bolt);
+    }
+    function shockwave(pos, radius, color, dur=1.5) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.5,1,64), new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide, transparent:true, blending:THREE.AdditiveBlending}));
+      ring.rotation.x = -Math.PI/2; ring.position.copy(pos); ring.userData={life:dur, maxLife:dur, expand:radius/dur}; scene.add(ring); state.particles.push(ring);
+    }
+    function aoeDisc(pos, radius, color, dur=3) {
+      const d = new THREE.Mesh(new THREE.CircleGeometry(radius,32), new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.4, blending:THREE.AdditiveBlending}));
+      d.rotation.x=-Math.PI/2; d.position.copy(pos); d.userData={life:dur, maxLife:dur}; scene.add(d); state.particles.push(d);
+    }
+    function explosion(pos, color, count=15, size=0.4, life=1.2) {
+      for(let i=0;i<count;i++) {
+        const sp = sprite(color, size); sp.position.copy(pos).add(new THREE.Vector3((Math.random()-0.5)*2, Math.random()*1.5, (Math.random()-0.5)*2));
+        sp.userData={life:life, maxLife:life, vel:new THREE.Vector3((Math.random()-0.5)*6, Math.random()*5+2, (Math.random()-0.5)*6)}; scene.add(sp); state.particles.push(sp);
+      }
+    }
+    function createProjectile(start, dir, speed, color, size, life, trailEffect) {
+      const group = new THREE.Group();
+      group.add(new THREE.Mesh(new THREE.SphereGeometry(size,16,16), new THREE.MeshBasicMaterial({color, blending:THREE.AdditiveBlending})));
+      group.add(new THREE.Mesh(new THREE.SphereGeometry(size*1.5,16,16), new THREE.MeshBasicMaterial({color, blending:THREE.AdditiveBlending, transparent:true, opacity:0.5})));
+      group.position.copy(start);
+      group.userData = {life, maxLife:life, vel:dir.clone().normalize().multiplyScalar(speed), onHit:null, isPlayerProjectile:false, isBossProjectile:false};
+      scene.add(group); state.particles.push(group);
+      if(trailEffect) {
+        const interval = setInterval(()=>{ if(!group.parent) clearInterval(interval); else trailEffect(group.position.clone()); }, 50);
+        group.userData._trail = interval;
+      }
+      return group;
+    }
+    function createCrack(pos, angle, length, life) {
+      const geo = new THREE.PlaneGeometry(0.25, length);
+      const mat = new THREE.MeshBasicMaterial({color:0x111122, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending});
+      const crack = new THREE.Mesh(geo, mat);
+      crack.rotation.x = -Math.PI/2; crack.rotation.z = angle;
+      crack.position.copy(pos).add(new THREE.Vector3(0,0.1,0));
+      crack.userData = {life, maxLife: life};
+      scene.add(crack); state.particles.push(crack);
+    }
+    function setSky(hex, time=1.5) {
+      state.skyTarget = new THREE.Color(hex); state.skyProgress = 0; state.skyTime = time;
+    }
+    function shake(intensity, duration) {
+      state.shakeIntensity = intensity; state.shakeDuration = duration;
+    }
+    function lifestealFromBoss() {
+      state.playerHP = Math.min(state.maxHP, state.playerHP + state.maxHP * 0.05);
+    }
+
+    // ==================== DAMAGE ====================
+    function deal(dmg) {
+      state.dummyHP = Math.max(0, state.dummyHP - dmg);
+      state.combo += dmg; state.lastDmg = performance.now()/1000;
+      if(state.dummyHP<=0) state.dummyHP = state.maxDummy;
+      updateUI();
+    }
+    function damageEnemiesInRange(pos, radius, dmg) {
+      for(const e of state.enemies) {
+        if(e.position.distanceTo(pos) <= radius) {
+          e.userData.hp -= dmg;
+          if(e.userData.isBoss) lifestealFromBoss();
+          if(e.userData.hp <= 0) killEnemy(e);
+        }
+      }
+    }
+    function damagePlayer(amount) {
+      state.playerHP = Math.max(0, state.playerHP - amount);
+      updateUI();
+      if(state.playerHP <= 0) {
+        state.active = false;
+        document.getElementById('deathOverlay').style.display = 'flex';
+        document.exitPointerLock();
+      }
+    }
+    function killEnemy(enemy) {
+      const isBoss = enemy.userData?.isBoss;
+      const pos = enemy.position.clone();
+      scene.remove(enemy);
+      const idx = state.enemies.indexOf(enemy);
+      if(idx > -1) state.enemies.splice(idx, 1);
+      if(isBoss) {
+        if(state.boss) state.boss.mesh = null;
+        document.getElementById('bossHPContainer').style.display = 'none';
+        for(let i=0;i<150;i++) setTimeout(()=>{
+          const a = Math.random()*Math.PI*2, d = Math.random()*30;
+          lightning(pos.clone().add(new THREE.Vector3(0,5,0)), pos.clone().add(new THREE.Vector3(Math.cos(a)*d,0,Math.sin(a)*d)), 0xff0000, 0.8, 0.25);
+          explosion(pos.clone().add(new THREE.Vector3(Math.cos(a)*d,0,Math.sin(a)*d)), '#ff2222', 8, 0.5, 0.8);
+        }, i*20);
+        shockwave(pos, 35, 0xff0000, 4);
+        explosion(pos, '#ff0000', 200, 1.5, 3);
+        setSky('#4a0000', 1);
+        setTimeout(()=> setSky('#4a4a4a', 2), 3000);
+      } else {
+        explosion(pos, '#ff4444', 15);
+      }
+      state.deadQueue.push({
+        type: isBoss ? 'boss' : 'normal',
+        position: pos,
+        respawnTime: performance.now()/1000 + (isBoss ? 5 : 3)
+      });
+    }
+    function startDOT(pos, radius, totalDmg, duration, tickRate = 0.5) {
+      const ticks = Math.floor(duration / tickRate);
+      const dmgPerTick = totalDmg / ticks;
+      let tickCount = 0;
+      const interval = setInterval(() => {
+        if(tickCount >= ticks) { clearInterval(interval); return; }
+        if(dummy.position.distanceTo(pos) <= radius) deal(dmgPerTick);
+        for(const e of state.enemies) {
+          if(e.position.distanceTo(pos) <= radius) {
+            e.userData.hp -= dmgPerTick;
+            if(e.userData.isBoss) lifestealFromBoss();
+            if(e.userData.hp <= 0) killEnemy(e);
+          }
+        }
+        tickCount++;
+      }, tickRate*1000);
+      const obj = { intervalId: interval };
+      state.particles.push(obj);
+      setTimeout(() => {
+        clearInterval(interval);
+        const i = state.particles.indexOf(obj);
+        if(i > -1) state.particles.splice(i,1);
+      }, duration*1000+100);
+    }
+
+    // ==================== ENEMIES ====================
+    function spawnEnemy(x,z) {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,2), new THREE.MeshStandardMaterial({color:0xcc4444})));
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.4), new THREE.MeshStandardMaterial({color:0xff6644}))).position.y=2.3;
+      g.position.set(x,0,z); g.userData={hp:10000, max:10000, atkCd:0, isBoss: false};
+      scene.add(g); state.enemies.push(g);
+    }
+    function spawnBoss() {
+      if(state.boss && state.boss.mesh) scene.remove(state.boss.mesh);
+      const bossGroup = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,5), new THREE.MeshStandardMaterial({color:0x1a1a1a, emissive:0x330000}));
+      bossGroup.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(1.2), new THREE.MeshStandardMaterial({color:0x330000, emissive:0x220000}));
+      head.position.y = 5.5; bossGroup.add(head);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.15, 16, 32), new THREE.MeshBasicMaterial({color:0xff0000, blending:THREE.AdditiveBlending}));
+      ring.position.y = 3; ring.name = 'bossRing';
+      bossGroup.add(ring);
+      bossGroup.position.set(0,0,0);
+      bossGroup.userData = { hp: 1000000, max: 1000000, atkCd: 0, isBoss: true, lastSkillTime: 0, skillCooldown: 3, currentSkill: null, castTime: 0 };
+      scene.add(bossGroup);
+      state.enemies.push(bossGroup);
+      state.boss = { mesh: bossGroup, hp: 1000000, max: 1000000, lastSkillTime: performance.now()/1000, skillCooldown: 3, currentSkill: null, castTime: 0 };
+      state.bossSkill4Triggered = { hp50: false, hp25: false, hp10: false };
+      state.bossRegenTimer = 0;
+      document.getElementById('bossHPContainer').style.display = 'block';
+      updateBossUI();
+    }
+    function updateBossUI() {
+      if(!state.boss || !state.boss.mesh || !state.boss.mesh.userData) {
+        document.getElementById('bossHPContainer').style.display = 'none';
+        return;
+      }
+      const hp = state.boss.mesh.userData.hp;
+      const max = state.boss.mesh.userData.max;
+      document.getElementById('bossHPBar').style.width = (hp/max*100)+'%';
+      document.getElementById('bossHPText').textContent = `BOSS IMU: ${Math.ceil(hp)} / ${max}`;
+    }
+
+    // ==================== SKILLS ====================
+    function useSkill(slot) {
+      if(!state.active || state.cooldowns[slot]>0) return;
+      const c = champs[state.champion]; state.cooldowns[slot] = c.cd[slot-1];
+      const pos = player.position.clone();
+      const fwd = new THREE.Vector3();
+      camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+      const target = pos.clone().add(fwd.clone().multiplyScalar(15));
+      const dmg = c.dmg[slot-1];
+      switch(state.champion) {
+        case'shanks': shanks(slot,pos,fwd,target,dmg); break;
+        case'whitebeard': wb(slot,pos,fwd,target,dmg); break;
+        case'bigmom': bigmom(slot,pos,fwd,target,dmg); break;
+        case'blackbeard': bb(slot,pos,fwd,target,dmg); break;
+        case'enel': enel(slot,pos,fwd,target,dmg); break;
+        case'law': law(slot,pos,fwd,target,dmg); break;
+        case'fujitora': fujitora(slot,pos,fwd,target,dmg); break;
+        case'akainu': akainu(slot,pos,fwd,target,dmg); break;
+        case'kizaru': kizaru(slot,pos,fwd,target,dmg); break;
+        case'crocodile': crocodile(slot,pos,fwd,target,dmg); break;
+        case'garp': garp(slot,pos,fwd,target,dmg); break;
+      }
+    }
+
+    // ==================== SHANKS ====================
+    function shanks(slot,pos,fwd,target,dmg) {
+      if(slot===1) {
+        shake(3,180);
+        const proj = createProjectile(pos.clone().add(fwd.clone().multiplyScalar(2)), fwd, 12, 0xff2200, 1.2, 2, (p)=>explosion(p.clone(),'#ff2200',2,0.4,0.5));
+        proj.userData.isPlayerProjectile = true;
+        proj.userData.onHit = (p) => { shockwave(p, 12, 0xcc0000, 2); damageEnemiesInRange(p, 12, dmg); explosion(p,'#ff4400',20,0.6); deal(dmg); };
+        for(let i=0;i<15;i++) {
+          const off = new THREE.Vector3((Math.random()-0.5)*2, (Math.random()-0.5)*2, (Math.random()-0.5)*2);
+          lightning(proj.position.clone().add(off), proj.position.clone().add(off).add(fwd.clone().multiplyScalar(3)), 0xff3300, 0.4, 0.1);
+        }
+      } else if(slot===2) {
+        shake(4,240);
+        for(let s=0;s<3;s++) {
+          const clone = player.clone();
+          clone.position.copy(pos); clone.traverse(c=>{if(c.material)c.material.opacity=0.3;});
+          clone.userData = {life:0.6, maxLife:0.6};
+          scene.add(clone); state.particles.push(clone);
+        }
+        player.position.copy(pos.clone().add(fwd.clone().multiplyScalar(8)));
+        for(let i=0;i<12;i++) explosion(player.position.clone().add(fwd.clone().multiplyScalar(i)), i%2?'#ff4400':'#cc0000',3,0.5,0.6);
+        lightning(player.position, player.position.clone().add(fwd.clone().multiplyScalar(14)), 0xff5500, 0.5);
+        damageEnemiesInRange(player.position, 12, dmg);
+        deal(dmg);
+      } else if(slot===3) {
+        shake(5,320);
+        aoeDisc(pos, 26, 0xcc0000, 2.4); shockwave(pos, 26, 0xcc0000, 2.4);
+        startDOT(pos, 26, dmg, 2.4, 0.3);
+        const totalBolts = 80;
+        for(let i=0;i<totalBolts;i++) {
+          setTimeout(()=>{
+            const angle = (i/totalBolts)*Math.PI*2;
+            const dist = 5 + Math.random()*21;
+            const to = pos.clone().add(new THREE.Vector3(Math.cos(angle)*dist, 0, Math.sin(angle)*dist));
+            lightning(pos.clone().add(new THREE.Vector3(0,1.5,0)), to, 0xff2200, 0.6);
+            explosion(to,'#ff4400',3,0.3,0.5);
+          }, i*30);
+        }
+      } else if(slot===4) {
+        shake(8,3000);
+        setSky('#4a0000',1);
+        startDOT(pos, 60, dmg, 6, 0.5);
+        for(let w=0;w<3;w++) {
+          setTimeout(()=>{
+            shockwave(pos, 40+w*15, 0xcc0000, 2.5);
+            for(let i=0;i<50;i++) setTimeout(()=>{
+              const from = new THREE.Vector3(pos.x+(Math.random()-0.5)*90, 35, pos.z+(Math.random()-0.5)*90);
+              const to = new THREE.Vector3(from.x+(Math.random()-0.5)*10,0,from.z+(Math.random()-0.5)*10);
+              lightning(from,to,0xff0000,0.8); explosion(to,'#ff2200',4,0.35);
+            }, i*20);
+          }, w*2000);
+        }
+        setTimeout(()=>setSky('#4a4a4a',3), 6000);
+      }
+    }
+
+    // ==================== WHITEBEARD ====================
+    function wb(slot,pos,fwd,target,dmg) {
+      if(slot===1) {
+        shake(2,160);
+        for(let i=0;i<18;i++) createCrack(pos.clone(), Math.random()*Math.PI*2, 5+Math.random()*8, 3);
+        for(let i=0;i<30;i++) {
+          const angle = (Math.random()-0.5)*Math.PI;
+          const dir = fwd.clone().applyAxisAngle(new THREE.Vector3(0,1,0), angle);
+          const end = pos.clone().add(dir.multiplyScalar(8+Math.random()*4));
+          lightning(pos.clone().add(new THREE.Vector3(0,1.5,0)), end, 0xffcccc, 0.4, 0.12);
+          explosion(end,'#ffffff',3,0.4);
+        }
+        shockwave(pos, 6, 0xffffff, 1.5);
+        damageEnemiesInRange(pos, 10, dmg);
+        deal(dmg);
+      } else if(slot===2) {
+        shake(3,220);
+        const proj = createProjectile(pos.clone().add(fwd.clone().multiplyScalar(3)), fwd, 15, 0xffffff, 1.2, 1.5, (p)=>explosion(p.clone(),'#ff8888',2,0.3,0.4));
+        proj.userData.isPlayerProjectile = true;
+        proj.userData.onHit = (p) => { shockwave(p, 10, 0xffffff, 2); damageEnemiesInRange(p, 10, dmg); explosion(p,'#ff4444',25,0.6); deal(dmg); };
+        for(let i=0;i<10;i++) lightning(proj.position.clone().add(new THREE.Vector3(0,2,0)), proj.position, 0xffdddd, 0.3, 0.1);
+      } else if(slot===3) {
+        shake(5,400);
+        player.position.y = 8; setTimeout(()=>player.position.y=0, 1200);
+        aoeDisc(pos, 48, 0xffcccc, 5); shockwave(pos, 48, 0xffcccc, 5);
+        startDOT(pos, 48, dmg, 5, 0.5);
+        for(let i=0;i<30;i++) createCrack(pos.clone().add(new THREE.Vector3(Math.cos(Math.random()*Math.PI*2)*10,0,Math.sin(Math.random()*Math.PI*2)*10)), Math.random()*Math.PI*2, 8+Math.random()*20, 5);
+        for(let i=0;i<90;i++) {
+          const angle = Math.random()*Math.PI*2, dist = Math.random()*48;
+          const from = pos.clone().add(new THREE.Vector3(Math.cos(angle)*dist, Math.random()*5, Math.sin(angle)*dist));
+          lightning(from, pos.clone(), 0xffdddd, 0.6);
+          explosion(from.clone().setY(0), '#ff8888', 3, 0.3);
+        }
+      } else if(slot===4) {
+        shake(10,5000); setSky('#2a0000',1); startDOT(pos, 70, dmg*0.5, 3, 0.5);
+        for(let i=0;i<90;i++) setTimeout(()=>{
+          const angle = Math.random()*Math.PI*2, dist = 10+Math.random()*60;
+          const to = pos.clone().add(new THREE.Vector3(Math.cos(angle)*dist,0,Math.sin(angle)*dist));
+          lightning(pos.clone().add(new THREE.Vector3(0,2,0)), to, Math.random()<0.5?0xff4444:0x44ffff, 0.7);
+          explosion(to, Math.random()<0.5?'#ff6666':'#66ffff', 3, 0.3);
+        }, i*33);
+        setTimeout(()=>{
+          const waveCount = 8, mapRadius = 65, waveHeight = 50;
+          for(let w=0;w<waveCount;w++) setTimeout(()=>{
+            const angle = (w/waveCount)*Math.PI*2;
+            const startPos = new THREE.Vector3(Math.cos(angle)*mapRadius, waveHeight/2, Math.sin(angle)*mapRadius);
+            const wave = new THREE.Mesh(new THREE.PlaneGeometry(130, waveHeight), new THREE.MeshBasicMaterial({color:0x4488ff, transparent:true, opacity:0.7, blending:THREE.AdditiveBlending, side:THREE.DoubleSide}));
+            wave.position.copy(startPos);
+            wave.lookAt(new THREE.Vector3(0, waveHeight/2, 0));
+            const dirToCenter = new THREE.Vector3(0, waveHeight/2, 0).sub(startPos).normalize();
+            wave.userData = { life:4.5, maxLife:4.5, vel:dirToCenter.multiplyScalar(12), onReachCenter:(p)=>{ damageEnemiesInRange(new THREE.Vector3(0,0,0),20,dmg*0.05); shockwave(new THREE.Vector3(0,0,0),20,0x4488ff,2); } };
+            scene.add(wave); state.particles.push(wave);
+          }, w*700);
+        },3000);
+        setTimeout(()=>{ shockwave(new THREE.Vector3(0,0,0),45,0xff0000,3); explosion(new THREE.Vector3(0,0,0),'#ff4400',150,1,3); setSky('#4a4a4a',2); },8000);
+      }
+    }
+
+    // ==================== BIG MOM ====================
+    function bigmom(slot,pos,fwd,target,dmg) {
+      if(slot===1) {
+        shake(6,350);
+        const cloud = new THREE.Group();
+        for(let i=0;i<20;i++) cloud.add(sprite('#9933cc',1.2));
+        cloud.position.copy(target.clone().add(new THREE.Vector3(0,12,0)));
+        cloud.userData = {life:4, maxLife:4};
+        scene.add(cloud); state.particles.push(cloud);
+        if(state.bigMomCloud) {
+          const start = state.bigMomCloud.position.clone();
+          const cloudTarget = target.clone().add(new THREE.Vector3(0,10,0));
+          const startTime = performance.now()/1000;
+          const anim = () => {
+            const t = Math.min(1, (performance.now()/1000 - startTime)/0.5);
+            state.bigMomCloud.position.lerpVectors(start, cloudTarget, t);
+            if(t<1) requestAnimationFrame(anim);
+          }; anim();
+        }
+        startDOT(target, 25, dmg, 3, 0.5);
+        for(let t=0;t<3;t++) for(let i=0;i<25;i++) setTimeout(()=>{
+          const to = target.clone().add(new THREE.Vector3((Math.random()-0.5)*25,0,(Math.random()-0.5)*25));
+          lightning(cloud.position.clone().add(new THREE.Vector3((Math.random()-0.5)*8,0,(Math.random()-0.5)*8)), to, 0x9933cc, 0.5);
+          explosion(to,'#cc66ff',4,0.3);
+        }, t*1000 + i*50);
+        setTimeout(()=>{ lightning(cloud.position, target, 0xff00ff, 1, 0.35); shockwave(target, 10, 0x9933cc, 2); explosion(target,'#ff44ff',30,0.6); }, 3000);
+      } else if(slot===2) {
+        shake(7,400); setSky('#ffaa00',1);
+        if(state.bigMomSun) {
+          const start = state.bigMomSun.position.clone();
+          const targetSun = new THREE.Vector3(0,30,0);
+          const startTime = performance.now()/1000;
+          const anim = () => {
+            const t = Math.min(1, (performance.now()/1000 - startTime)/0.5);
+            state.bigMomSun.position.lerpVectors(start, targetSun, t);
+            if(t<1) requestAnimationFrame(anim);
+          }; anim();
+        }
+        startDOT(new THREE.Vector3(0,0,0), 50, dmg, 3, 0.5);
+        for(let i=0;i<60;i++) setTimeout(()=>{
+          const to = new THREE.Vector3((Math.random()-0.5)*80,0,(Math.random()-0.5)*80);
+          lightning(new THREE.Vector3(0,30,0), to, 0xffcc00, 0.6);
+          explosion(to,'#ffaa00',3,0.35);
+        }, i*40);
+        setTimeout(()=>{ setSky('#4a4a4a',2); if(state.bigMomSun) state.bigMomSun.position.set(2,3,0); }, 3000);
+      } else if(slot===3) {
+        shake(10,500);
+        for(let i=0;i<25;i++) {
+          const p = pos.clone().add(fwd.clone().multiplyScalar(i*1.2));
+          explosion(p.clone().add(new THREE.Vector3(0,1.5,0)), '#cc0000', 5, 0.5);
+          if(i%2) lightning(p, p.clone().add(fwd.clone().multiplyScalar(2)), 0xcc0044, 0.4);
+        }
+        shockwave(pos.clone().add(fwd.clone().multiplyScalar(15)), 8, 0xcc0000, 2);
+        damageEnemiesInRange(pos.clone().add(fwd.clone().multiplyScalar(15)), 10, dmg);
+        deal(dmg);
+      } else if(slot===4) {
+        shake(16,1200); setSky('#4a0030',1);
+        const comboCenter = target.clone();
+        startDOT(comboCenter, 50, dmg, 3, 0.5);
+        if(state.bigMomCloud && state.bigMomSun) {
+          for(let t=0;t<3;t++) for(let i=0;i<30;i++) setTimeout(()=>{
+            const to = comboCenter.clone().add(new THREE.Vector3((Math.random()-0.5)*50,0,(Math.random()-0.5)*50));
+            lightning(state.bigMomCloud.position, to, 0xff44ff, 0.5);
+            lightning(state.bigMomSun.position, to, 0xffaa00, 0.5);
+            explosion(to,'#ff88ff',4,0.4);
+          }, t*1000 + i*50);
+        }
+        setTimeout(()=>{ shockwave(comboCenter, 30, 0xff0000, 3); explosion(comboCenter,'#ff8800',100,1,3); setSky('#4a4a4a',2); }, 3000);
+      }
+    }
+
+    // ==================== BLACKBEARD ====================
+    function bb(slot,pos,fwd,target,dmg) {
+      if(slot===1) {
+        shake(9,450);
+        aoeDisc(pos, 15, 0x110022, 2.5); shockwave(pos, 15, 0x330066, 2);
+        startDOT(pos, 15, dmg, 2.5, 0.5);
+        for(let i=0;i<80;i++) setTimeout(()=>{
+          const angle = Math.random()*Math.PI*2, dist = Math.random()*15;
+          const to = pos.clone().add(new THREE.Vector3(Math.cos(angle)*dist,0,Math.sin(angle)*dist));
+          lightning(pos.clone().add(new THREE.Vector3(0,3,0)), to, 0x660099, 0.5);
+          explosion(to,'#440066',3,0.3);
+        }, i*25);
+      } else if(slot===2) {
+        shake(7,350);
+        const proj = createProjectile(pos.clone().add(fwd.clone().multiplyScalar(3)), fwd, 14, 0x330066, 1.0, 2, (p)=>explosion(p.clone(),'#220044',2,0.3,0.4));
+        proj.userData.isPlayerProjectile = true;
+        proj.userData.onHit = (p) => { shockwave(p, 6, 0x220044, 2); damageEnemiesInRange(p, 6, dmg); explosion(p,'#550088',20,0.5); deal(dmg); };
+        for(let i=0;i<12;i++) lightning(proj.position.clone().add(new THREE.Vector3(0,2,0)), proj.position, 0x550088, 0.3, 0.1);
+      } else if(slot===3) {
+        shake(14,700); setSky('#110022',1);
+        aoeDisc(pos, 24, 0x330066, 5); shockwave(pos, 24, 0x660099, 3);
+        startDOT(pos, 24, dmg, 5, 0.5);
+        const colors = [0x660099, 0x220044, 0xff2222, 0xffffff];
+        for(let i=0;i<120;i++) setTimeout(()=>{
+          const angle = Math.random()*Math.PI*2, dist = Math.random()*24;
+          const to = pos.clone().add(new THREE.Vector3(Math.cos(angle)*dist,0,Math.sin(angle)*dist));
+          lightning(pos.clone().add(new THREE.Vector3(0,2,0)), to, colors[Math.floor(Math.random()*colors.length)], 0.6);
+          explosion(to,'#440088',3,0.3);
+        }, i*30);
+        const interval = setInterval(()=>{
+          for(const e of state.enemies) if(e.position.distanceTo(pos)<24) e.position.lerp(pos, 0.05);
+        }, 100);
+        setTimeout(()=>{clearInterval(interval); setSky('#4a4a4a',2);}, 5000);
+      } else if(slot===4) {
+        shake(20,2000); setSky('#000011',2);
+        const nexusCloud = new THREE.Group();
+        for(let i=0;i<60;i++) nexusCloud.add(sprite('#330066',1.5));
+        nexusCloud.position.set(0,30,0);
+        nexusCloud.userData = {life:5.5, maxLife:5.5};
+        scene.add(nexusCloud); state.particles.push(nexusCloud);
+        startDOT(new THREE.Vector3(0,0,0), 60, dmg, 5, 0.5);
+        for(let t=0;t<5;t++) for(let i=0;i<60;i++) setTimeout(()=>{
+          const to = new THREE.Vector3((Math.random()-0.5)*130,0,(Math.random()-0.5)*130);
+          const colors = [0x660099, 0x220044, 0xff2222, 0xffffff];
+          lightning(nexusCloud.position.clone().add(new THREE.Vector3((Math.random()-0.5)*12,0,(Math.random()-0.5)*12)), to, colors[Math.floor(Math.random()*colors.length)], 0.7);
+          explosion(to,'#550088',4,0.4);
+        }, t*1000 + i*25);
+        setTimeout(()=>{ shockwave(new THREE.Vector3(0,0,0), 35, 0xff0044, 3); explosion(new THREE.Vector3(0,0,0),'#ff6600',200,1.2,3); setSky('#4a4a4a',3); }, 5000);
+      }
+    }
+
+    // ==================== ENEL ====================
+    function enel(slot,pos,fwd,target,dmg) {
+      const r = 3;
+      if(slot===1) {
+        shake(4,250);
+        const cloud1 = new THREE.Group();
+        for(let i=0;i<10;i++) cloud1.add(sprite('#4488ff',1));
+        cloud1.position.copy(target.clone().add(new THREE.Vector3(0,12,0)));
+        cloud1.userData = {life:1.5, maxLife:1.5};
+        scene.add(cloud1); state.particles.push(cloud1);
+        startDOT(target, 6*r, dmg, 1.5, 0.3);
+        for(let i=0;i<12*r;i++) setTimeout(()=>{
+          const to = target.clone().add(new THREE.Vector3((Math.random()-0.5)*6*r,0,(Math.random()-0.5)*6*r));
+          lightning(cloud1.position, to, 0x44aaff, 0.5);
+          explosion(to,'#4488ff',4,0.3);
+        }, i*40);
+      } else if(slot===2) {
+        shake(7,400);
+        const cloud2 = new THREE.Group();
+        for(let i=0;i<15;i++) cloud2.add(sprite('#3388dd',1));
+        cloud2.position.copy(target.clone().add(new THREE.Vector3(0,14,0)));
+        cloud2.userData = {life:3, maxLife:3};
+        scene.add(cloud2); state.particles.push(cloud2);
+        startDOT(target, 8*r, dmg, 3, 0.5);
+        for(let t=0;t<3;t++) for(let i=0;i<15*r;i++) setTimeout(()=>{
+          const to = target.clone().add(new THREE.Vector3((Math.random()-0.5)*8*r,0,(Math.random()-0.5)*8*r));
+          lightning(cloud2.position, to, 0x44bbff, 0.5);
+          explosion(to,'#66ccff',4,0.3);
+        }, t*1000 + i*50);
+      } else if(slot===3) {
+        shake(9,500); setSky('#003366',1.5);
+        const clouds = [];
+        for(let c=0;c<8;c++) {
+          const cl = new THREE.Group();
+          for(let i=0;i<12;i++) cl.add(sprite('#2266cc',1));
+          cl.position.copy(target.clone().add(new THREE.Vector3((Math.random()-0.5)*20*r, 12+Math.random()*5, (Math.random()-0.5)*20*r)));
+          cl.userData = {life:5, maxLife:5};
+          scene.add(cl); state.particles.push(cl); clouds.push(cl);
+        }
+        startDOT(target, 20*r, dmg, 5, 0.5);
+        for(let t=0;t<5;t++) for(let i=0;i<20*r;i++) setTimeout(()=>{
+          const cl = clouds[Math.floor(Math.random()*clouds.length)];
+          const to = target.clone().add(new THREE.Vector3((Math.random()-0.5)*20*r,0,(Math.random()-0.5)*20*r));
+          lightning(cl.position, to, 0x3399ff, 0.45);
+          explosion(to,'#55aaff',4,0.3);
+        }, t*1000 + i*30);
+        setTimeout(()=>setSky('#4a4a4a',2), 5000);
+      } else if(slot===4) {
+        shake(22,2000); setSky('#001133',2);
+        const chargeGroup = new THREE.Group();
+        for(let i=0;i<80;i++) {
+          const mini = sprite('#3399ff', 0.7);
+          mini.position.set((Math.random()-0.5)*5, (Math.random()-0.5)*5, (Math.random()-0.5)*5);
+          chargeGroup.add(mini);
+        }
+        chargeGroup.position.copy(player.position.clone().add(new THREE.Vector3(0,10,0)));
+        chargeGroup.userData = {life:5, maxLife:5, isEnelCharge:true, target: target.clone()};
+        scene.add(chargeGroup); state.particles.push(chargeGroup);
+        startDOT(target, 25*r, dmg, 5, 0.5);
+        const chargeInterval = setInterval(() => {
+          if(!chargeGroup.parent) { clearInterval(chargeInterval); return; }
+          for(let i=0;i<8;i++) {
+            const to = player.position.clone().add(new THREE.Vector3((Math.random()-0.5)*60, 0, (Math.random()-0.5)*60));
+            lightning(chargeGroup.position, to, 0x3399ff, 0.4);
+          }
+        }, 200);
+        setTimeout(() => {
+          clearInterval(chargeInterval);
+          if(!chargeGroup.parent) return;
+          const start = chargeGroup.position.clone();
+          const end = target.clone();
+          const startTime = performance.now()/1000;
+          const animFall = () => {
+            const t = Math.min(1, (performance.now()/1000 - startTime)/0.8);
+            chargeGroup.position.lerpVectors(start, end, t);
+            if(t<1) requestAnimationFrame(animFall);
+            else {
+              scene.remove(chargeGroup);
+              shockwave(target, 25*r, 0x0066ff, 3);
+              for(let i=0;i<100;i++) {
+                const angle = Math.random()*Math.PI*2, dist = Math.random()*25*r;
+                const to = target.clone().add(new THREE.Vector3(Math.cos(angle)*dist, 0, Math.sin(angle)*dist));
+                lightning(target, to, 0x0066ff, 0.8);
+              }
+              explosion(target, '#ffffff', 150, 1.2, 2.5);
+              setSky('#4a4a4a',2);
+            }
+          };
+          animFall();
+        }, 5000);
+      }
+    }
+
+    // ==================== LAW ====================
+    function law(slot, pos, fwd, target, dmg) {
+      const c = 0x00bfff;
+      if(slot === 1) {
+        shake(4, 250);
+        const start = pos.clone().add(fwd.clone().multiplyScalar(2));
+        const end = target.clone();
+        for(let i=0;i<25;i++) {
+          const mid = start.clone().lerp(end, i/25);
+          lightning(mid.clone().add(new THREE.Vector3(0,1.2,0)), mid.clone().add(fwd.clone().multiplyScalar(1.5)), c, 0.4, 0.1);
+        }
+        if(dummy.position.distanceTo(target) < 5) deal(dmg);
+        damageEnemiesInRange(target, 5, dmg);
+        shockwave(target, 5, c, 1.5);
+        explosion(target, '#4dc3ff', 15, 0.5);
+      } else if(slot === 2) {
+        shake(3, 200);
+        const proj = createProjectile(pos.clone().add(fwd.clone().multiplyScalar(2)), fwd, 28, c, 1.0, 2, (p)=>explosion(p.clone(), c, 2, 0.3, 0.3));
+        proj.userData.isPlayerProjectile = true;
+        proj.userData.onHit = (p) => {
+          shockwave(p, 8, c, 2);
+          damageEnemiesInRange(p, 8, dmg);
+          explosion(p, '#ffffff', 25, 0.7);
+          for(let i=0;i<18;i++) {
+            const a = (i/18)*Math.PI*2;
+            lightning(p, p.clone().add(new THREE.Vector3(Math.cos(a)*3,0,Math.sin(a)*3)), c, 0.3);
+          }
+          deal(dmg);
+        };
+      } else if(slot === 3) {
+        shake(8, 500); setSky('#001122', 1.5);
+        const roomCenter = pos.clone();
+        aoeDisc(roomCenter, 28, c, 5);
+        shockwave(roomCenter, 28, c, 5);
+        startDOT(roomCenter, 28, dmg, 5, 0.5);
+        const ringGeo = new THREE.TorusGeometry(28, 0.3, 32, 128);
+        const ringMat = new THREE.MeshBasicMaterial({color: c, blending: THREE.AdditiveBlending, transparent: true});
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI/2;
+        ring.position.copy(roomCenter).add(new THREE.Vector3(0, 1, 0));
+        ring.userData = {life: 5, maxLife: 5};
+        scene.add(ring); state.particles.push(ring);
+        const iv = setInterval(() => {
+          if(!state.active) { clearInterval(iv); return; }
+          for(let i=0;i<15;i++) {
+            const from = roomCenter.clone().add(new THREE.Vector3((Math.random()-0.5)*28, Math.random()*6, (Math.random()-0.5)*28));
+            const to = roomCenter.clone().add(new THREE.Vector3((Math.random()-0.5)*28, 0, (Math.random()-0.5)*28));
+            lightning(from, to, c, 0.3);
+          }
+        }, 400);
+        setTimeout(() => { clearInterval(iv); setSky('#4a4a4a', 2); }, 5000);
+      } else if(slot === 4) {
+        shake(14, 2500); setSky('#000022', 2);
+        const knifeTarget = target.clone();
+        const skyPos = new THREE.Vector3(knifeTarget.x, 30, knifeTarget.z);
+        for(let i=0;i<60;i++) {
+          const offsetX = (Math.random()-0.5)*4, offsetZ = (Math.random()-0.5)*4;
+          lightning(skyPos.clone().add(new THREE.Vector3(offsetX,0,offsetZ)), new THREE.Vector3(knifeTarget.x+offsetX, 0, knifeTarget.z+offsetZ), 0x0088ff, 0.8);
+        }
+        setTimeout(() => {
+          shockwave(knifeTarget, 22, 0x00aaff, 3);
+          explosion(knifeTarget, '#ffffff', 120, 1.2, 2.5);
+          damageEnemiesInRange(knifeTarget, 22, dmg);
+          if(dummy.position.distanceTo(knifeTarget) < 22) deal(dmg);
+          for(let i=0;i<40;i++) {
+            const a = (i/40)*Math.PI*2;
+            lightning(knifeTarget, knifeTarget.clone().add(new THREE.Vector3(Math.cos(a)*12,0,Math.sin(a)*12)), 0x00e5ff, 0.7);
+          }
+        }, 1200);
+        setTimeout(() => setSky('#4a4a4a', 3), 5000);
+      }
+    }
+
+    // ==================== FUJITORA ====================
+    function fujitora(slot, pos, fwd, target, dmg) {
+      if(slot === 1) {
+        shake(4, 250);
+        for(let i=0; i<20; i++) {
+          const off = fwd.clone().multiplyScalar(i * 0.8);
+          const p = pos.clone().add(off);
+          explosion(p.clone().add(new THREE.Vector3(0, 0.5, 0)), '#9933cc', 3, 0.4, 0.6);
+          if(i % 2) lightning(p, p.clone().add(fwd.clone().multiplyScalar(1.5)), 0xcc44cc, 0.4, 0.1);
+        }
+        shockwave(target, 10, 0x9933cc, 2);
+        damageEnemiesInRange(target, 10, dmg);
+        deal(dmg);
+      } else if(slot === 2) {
+        shake(3, 300);
+        const center = target.clone();
+        aoeDisc(center, 14, 0x9933cc, 4);
+        shockwave(center, 14, 0x9933cc, 4);
+        startDOT(center, 14, dmg, 4, 0.5);
+        const iv = setInterval(() => {
+          for(const e of state.enemies) {
+            if(e.position.distanceTo(center) < 14) e.position.lerp(center, 0.06);
+          }
+        }, 50);
+        setTimeout(() => clearInterval(iv), 4000);
+      } else if(slot === 3) {
+        shake(8, 600);
+        const meteorStart = target.clone().add(new THREE.Vector3(0, 25, 0));
+        const meteor = new THREE.Group();
+        meteor.add(new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 16), new THREE.MeshBasicMaterial({color:0x9933cc, blending:THREE.AdditiveBlending})));
+        for(let i=0;i<20;i++) meteor.add(sprite('#cc44cc', 0.8));
+        meteor.position.copy(meteorStart);
+        meteor.userData = {
+          life: 2.5, maxLife: 2.5,
+          vel: new THREE.Vector3(0, -12, 0),
+          onHitAction: (p) => {
+            shockwave(p, 15, 0x9933cc, 3);
+            explosion(p, '#cc44cc', 40, 0.6, 1.5);
+            damageEnemiesInRange(p, 15, dmg);
+            deal(dmg);
+          },
+          onHit: false
+        };
+        scene.add(meteor);
+        state.particles.push(meteor);
+      } else if(slot === 4) {
+        shake(14, 2500); setSky('#1a0033', 1.5);
+        const singularity = new THREE.Group();
+        for(let i=0;i<50;i++) singularity.add(sprite('#9933cc', 1.2));
+        singularity.add(new THREE.Mesh(new THREE.SphereGeometry(2, 32, 32), new THREE.MeshBasicMaterial({color:0x440088, blending:THREE.AdditiveBlending})));
+        singularity.position.copy(target.clone().add(new THREE.Vector3(0, 2, 0)));
+        singularity.userData = {life: 6, maxLife: 6};
+        scene.add(singularity); state.particles.push(singularity);
+        startDOT(target, 40, dmg, 5, 0.5);
+        const suckIv = setInterval(() => {
+          for(const e of state.enemies) {
+            const dist = e.position.distanceTo(singularity.position);
+            if(dist < 40 && dist > 1) e.position.lerp(singularity.position, 0.08);
+          }
+        }, 60);
+        setTimeout(() => {
+          clearInterval(suckIv);
+          shockwave(singularity.position, 35, 0xaa00ff, 3);
+          explosion(singularity.position, '#ffffff', 150, 1.2, 2.5);
+          setSky('#4a4a4a', 2);
+        }, 5000);
+      }
+    }
+
+    // ==================== AKAINU ====================
+    function akainu(slot, pos, fwd, target, dmg) {
+      if(slot === 1) {
+        shake(5, 200);
+        for(let i=0; i<20; i++) {
+          const p = pos.clone().add(fwd.clone().multiplyScalar(i * 0.7));
+          explosion(p.clone().add(new THREE.Vector3(0, 0.5, 0)), '#ff4400', 3, 0.4, 0.6);
+          if(i % 2) lightning(p, p.clone().add(fwd.clone().multiplyScalar(1.2)), 0xff3300, 0.3, 0.1);
+          createCrack(p, Math.random() * Math.PI * 2, 3, 2);
+        }
+        shockwave(target, 8, 0xff3300, 2);
+        damageEnemiesInRange(target, 8, dmg);
+        deal(dmg);
+      } else if(slot === 2) {
+        shake(6, 400);
+        const center = target.clone();
+        for(let t=0; t<4; t++) setTimeout(() => {
+          for(let i=0; i<12; i++) {
+            const offX = (Math.random() - 0.5) * 15;
+            const offZ = (Math.random() - 0.5) * 15;
+            const dropPos = center.clone().add(new THREE.Vector3(offX, 15 + Math.random() * 5, offZ));
+            const dropProj = createProjectile(dropPos, new THREE.Vector3(0, -1, 0), 20, 0xff6600, 0.6, 2);
+            dropProj.userData.onHit = (p) => {
+              explosion(p, '#ff4400', 5, 0.5, 0.6);
+              if(dummy.position.distanceTo(p) < 3) deal(dmg * 0.25);
+              for(const e of state.enemies) {
+                if(e.position.distanceTo(p) < 3) e.userData.hp -= dmg * 0.25;
+              }
+            };
+          }
+        }, t * 500);
+      } else if(slot === 3) {
+        shake(9, 700);
+        aoeDisc(target, 20, 0xff3300, 5);
+        shockwave(target, 20, 0xff3300, 5);
+        startDOT(target, 20, dmg, 5, 0.5);
+        const iv = setInterval(() => {
+          for(let i=0; i<8; i++) {
+            const angle = Math.random() * Math.PI * 2, dist = Math.random() * 20;
+            const to = target.clone().add(new THREE.Vector3(Math.cos(angle) * dist, 0, Math.sin(angle) * dist));
+            explosion(to, '#ff6600', 4, 0.4, 0.5);
+          }
+        }, 300);
+        setTimeout(() => clearInterval(iv), 5000);
+      } else if(slot === 4) {
+        shake(18, 3000); setSky('#330000', 1.5);
+        startDOT(new THREE.Vector3(0, 0, 0), 60, dmg, 5, 0.5);
+        for(let w=0; w<4; w++) setTimeout(() => {
+          shockwave(new THREE.Vector3(0, 0, 0), 30 + w * 10, 0xff0000, 2);
+          for(let i=0; i<80; i++) {
+            const angle = Math.random() * Math.PI * 2, dist = 15 + Math.random() * 45;
+            const to = new THREE.Vector3(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+            lightning(new THREE.Vector3(0, 20, 0), to, 0xff3300, 0.5);
+            explosion(to, '#ff4400', 4, 0.4, 0.6);
+          }
+        }, w * 1500);
+        setTimeout(() => { setSky('#4a4a4a', 2); }, 7000);
+      }
+    }
+
+    // ==================== KIZARU ====================
+    function kizaru(slot, pos, fwd, target, dmg) {
+      const lightColor = 0xffff88;
+      if(slot === 1) {
+        shake(3, 200);
+        for(let i=0;i<30;i++) {
+          const angle = (Math.random()-0.5)*0.3;
+          const dir = fwd.clone().applyAxisAngle(new THREE.Vector3(0,1,0), angle);
+          createProjectile(pos.clone().add(new THREE.Vector3(0,1.5,0)), dir, 25, lightColor, 0.4, 1.5);
+        }
+        damageEnemiesInRange(target, 8, dmg);
+        deal(dmg);
+      } else if(slot === 2) {
+        shake(5, 400);
+        const start = pos.clone().add(fwd.clone().multiplyScalar(2));
+        const end = target.clone().add(fwd.clone().multiplyScalar(5));
+        for(let i=0;i<50;i++) {
+          const mid = start.clone().lerp(end, i/50);
+          lightning(mid, mid.clone().add(new THREE.Vector3(0,0.2,0)), lightColor, 0.3, 0.2);
+          explosion(mid, '#ffff44', 2, 0.3, 0.3);
+        }
+        shockwave(target, 12, lightColor, 2);
+        damageEnemiesInRange(target, 12, dmg);
+        deal(dmg);
+      } else if(slot === 3) {
+        shake(6, 500);
+        const originalPos = pos.clone();
+        player.position.copy(target);
+        for(let i=0;i<30;i++) {
+          const step = originalPos.clone().lerp(target, i/30);
+          explosion(step, '#ffff88', 2, 0.3, 0.4);
+        }
+        shockwave(target, 15, lightColor, 2.5);
+        damageEnemiesInRange(target, 15, dmg);
+        deal(dmg);
+        setTimeout(()=>{ if(player.position.distanceTo(target) < 20) player.position.copy(target); }, 50);
+      } else if(slot === 4) {
+        shake(12, 3000); setSky('#ffffaa', 2);
+        const center = target.clone();
+        for(let w=0;w<4;w++) setTimeout(()=>{
+          shockwave(center, 25+w*8, lightColor, 2);
+          for(let i=0;i<80;i++) {
+            const angle = Math.random()*Math.PI*2, dist = Math.random()*30;
+            const to = center.clone().add(new THREE.Vector3(Math.cos(angle)*dist, 0, Math.sin(angle)*dist));
+            lightning(center.clone().add(new THREE.Vector3(0,30,0)), to, lightColor, 0.6);
+            explosion(to, '#ffff00', 3, 0.4);
+          }
+        }, w*800);
+        startDOT(center, 35, dmg, 6, 0.5);
+        setTimeout(()=> setSky('#4a4a4a', 3), 6000);
+      }
+    }
+
+    // ==================== CROCODILE ====================
+    function crocodile(slot, pos, fwd, target, dmg) {
+      const sandColor = 0xcdaa7d;
+      if(slot === 1) {
+        shake(4, 300);
+        for(let i=0;i<25;i++) {
+          const p = pos.clone().add(fwd.clone().multiplyScalar(i*0.7));
+          explosion(p, '#cdaa7d', 2, 0.3, 0.5);
+          createCrack(p, Math.random()*Math.PI*2, 2, 2);
+        }
+        damageEnemiesInRange(target, 7, dmg);
+        deal(dmg);
+      } else if(slot === 2) {
+        shake(5, 400);
+        aoeDisc(target, 15, sandColor, 4);
+        shockwave(target, 15, sandColor, 3);
+        startDOT(target, 15, dmg, 4, 0.5);
+        for(let i=0;i<60;i++) {
+          const angle = Math.random()*Math.PI*2, dist = Math.random()*15;
+          const to = target.clone().add(new THREE.Vector3(Math.cos(angle)*dist, 0, Math.sin(angle)*dist));
+          lightning(target.clone().add(new THREE.Vector3(0,0.5,0)), to, sandColor, 0.4);
+        }
+      } else if(slot === 3) {
+        shake(7, 500);
+        const start = pos.clone().add(fwd.clone().multiplyScalar(2));
+        const end = target.clone().add(fwd.clone().multiplyScalar(5));
+        for(let i=0;i<60;i++) {
+          const mid = start.clone().lerp(end, i/60);
+          explosion(mid, '#deb887', 2, 0.3, 0.4);
+          if(i%2) lightning(mid, mid.clone().add(fwd.clone().multiplyScalar(2)), sandColor, 0.3);
+        }
+        shockwave(target, 10, sandColor, 2);
+        damageEnemiesInRange(target, 10, dmg);
+        deal(dmg);
+      } else if(slot === 4) {
+        shake(15, 3000); setSky('#ddbb88', 2);
+        const center = target.clone();
+        aoeDisc(center, 30, sandColor, 6);
+        shockwave(center, 30, sandColor, 5);
+        startDOT(center, 30, dmg, 6, 0.5);
+        const suckIv = setInterval(()=>{
+          for(const e of state.enemies) {
+            if(e.position.distanceTo(center) < 30) e.position.lerp(center, 0.05);
+          }
+        }, 60);
+        setTimeout(()=>{
+          clearInterval(suckIv);
+          shockwave(center, 30, 0xffaa00, 3);
+          setSky('#4a4a4a', 3);
+        }, 6000);
+      }
+    }
+
+    // ==================== GARP (GALAXY IMPACT) ====================
+    function garp(slot, pos, fwd, target, dmg) {
+      const fistColor = 0x4466aa;
+      if(slot === 1) {
+        shake(3, 150);
+        for(let i=0;i<15;i++) {
+          const p = pos.clone().add(fwd.clone().multiplyScalar(i*0.8));
+          explosion(p, '#4488ff', 2, 0.4, 0.5);
+        }
+        shockwave(target, 6, fistColor, 1.5);
+        damageEnemiesInRange(target, 6, dmg);
+        deal(dmg);
+      } else if(slot === 2) {
+        shake(6, 350);
+        const proj = createProjectile(pos.clone().add(fwd.clone().multiplyScalar(3)), fwd, 18, fistColor, 1.0, 2, (p)=>explosion(p.clone(),'#4466aa',2,0.3,0.3));
+        proj.userData.isPlayerProjectile = true;
+        proj.userData.onHit = (p) => {
+          shockwave(p, 12, fistColor, 2);
+          damageEnemiesInRange(p, 12, dmg);
+          explosion(p, '#ffffff', 30, 0.6, 1);
+          deal(dmg);
+        };
+      } else if(slot === 3) {
+        shake(12, 800);
+        aoeDisc(pos, 20, fistColor, 4);
+        shockwave(pos, 20, fistColor, 4);
+        startDOT(pos, 20, dmg, 4, 0.5);
+        for(let i=0;i<100;i++) {
+          const angle = Math.random()*Math.PI*2, dist = Math.random()*20;
+          const to = pos.clone().add(new THREE.Vector3(Math.cos(angle)*dist, 0, Math.sin(angle)*dist));
+          lightning(pos.clone().add(new THREE.Vector3(0,2,0)), to, 0x4488ff, 0.5);
+        }
+      } else if(slot === 4) {
+        // GALAXY IMPACT: bay lên cao, rồi đấm xuống
+        shake(6, 4000);
+        setSky('#000033', 2);
+        player.position.y = 20;
+        state.active = false; // tạm khóa input
+        const startTime = performance.now()/1000;
+        const chargeInterval = setInterval(() => {
+          const elapsed = performance.now()/1000 - startTime;
+          if(elapsed >= 3) {
+            clearInterval(chargeInterval);
+            player.position.y = 0;
+            const impactPos = player.position.clone();
+            shockwave(impactPos, 35, 0x88aaff, 4);
+            explosion(impactPos, '#ffffff', 200, 1.5, 3);
+            lightning(impactPos.clone().add(new THREE.Vector3(0,10,0)), impactPos, 0x88aaff, 1, 0.5);
+            for(let i=0;i<80;i++) {
+              const angle = Math.random()*Math.PI*2, dist = Math.random()*35;
+              const to = impactPos.clone().add(new THREE.Vector3(Math.cos(angle)*dist, 0, Math.sin(angle)*dist));
+              lightning(impactPos, to, 0x88aaff, 0.6);
+              explosion(to, '#ffffff', 3, 0.4);
+            }
+            damageEnemiesInRange(impactPos, 35, dmg);
+            deal(dmg);
+            setSky('#4a4a4a', 3);
+            state.playerHP = Math.min(state.maxHP, state.playerHP + 5000);
+            state.active = true;
+            updateUI();
+          } else {
+            const ringRadius = 10 + (elapsed / 3) * 25;
+            shockwave(player.position.clone().setY(0), ringRadius, fistColor, 0.5);
+          }
+        }, 100);
+      }
+    }
+
+    // ==================== BIG MOM COMPANIONS ====================
+    function createCompanions() {
+      if(state.bigMomCloud) scene.remove(state.bigMomCloud);
+      if(state.bigMomSun) scene.remove(state.bigMomSun);
+      const cloud = new THREE.Group();
+      for(let i=0;i<12;i++) cloud.add(sprite('#9933cc',0.5));
+      cloud.position.set(-2,3,-1); cloud.userData = {offset:new THREE.Vector3(-2,3,-1)};
+      scene.add(cloud); state.bigMomCloud = cloud;
+      const sun = new THREE.Mesh(new THREE.SphereGeometry(0.7,16,16), new THREE.MeshBasicMaterial({color:0xffaa00, blending:THREE.AdditiveBlending}));
+      sun.position.set(2,3,-1); sun.userData = {offset:new THREE.Vector3(2,3,-1)};
+      scene.add(sun); state.bigMomSun = sun;
+    }
+    function updateCompanions() {
+      if(state.champion!=='bigmom' || !state.bigMomCloud || !state.bigMomSun) return;
+      const pos = player.position.clone();
+      const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(player.quaternion);
+      const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0,1,0)).normalize();
+      state.bigMomCloud.position.lerp(pos.clone().add(right.clone().multiplyScalar(-2)).add(new THREE.Vector3(0,3,0)).add(fwd.clone().multiplyScalar(-1)), 0.1);
+      state.bigMomSun.position.lerp(pos.clone().add(right.clone().multiplyScalar(2)).add(new THREE.Vector3(0,3,0)).add(fwd.clone().multiplyScalar(-1)), 0.1);
+    }
+
+    // ==================== INPUT ====================
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.key.toLowerCase()] = true;
+      if(e.key>='1'&&e.key<='4') useSkill(parseInt(e.key));
+      if(e.key==' ') player.position.y = 3;
+      if(e.key.toLowerCase() === 'q') dash();
+    });
+    window.addEventListener('keyup', e => {
+      keys[e.key.toLowerCase()] = false;
+      if(e.key==' ') setTimeout(()=>{if(player.position.y>0.1) player.position.y=0;},200);
+    });
+
+    function dash() {
+      if(!state.active || state.dashCooldown > 0) return;
+      state.dashCooldown = 3;
+      const fwd = new THREE.Vector3();
+      camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+      const dashDist = 10;
+      player.position.addScaledVector(fwd, dashDist);
+      player.position.x = Math.max(-58, Math.min(58, player.position.x));
+      player.position.z = Math.max(-58, Math.min(58, player.position.z));
+      explosion(player.position, '#00ffff', 10, 0.3, 0.5);
+      document.getElementById('dashIndicator').style.display = 'none';
+      setTimeout(() => { if(state.dashCooldown <= 0) document.getElementById('dashIndicator').style.display = 'block'; }, 3000);
+    }
+
+    // ==================== MOUSE LOOK ====================
+    renderer.domElement.addEventListener('click', () => { if(state.active) renderer.domElement.requestPointerLock(); });
+    document.addEventListener('pointerlockchange', () => { state.pointerLocked = document.pointerLockElement === renderer.domElement; });
+    document.addEventListener('mousemove', (e) => {
+      if(state.pointerLocked && state.active) {
+        const sensitivity = 0.002;
+        const offset = camera.position.clone().sub(controls.target);
+        const radius = offset.length();
+        let theta = Math.atan2(offset.x, offset.z);
+        let phi = Math.asin(offset.y / radius);
+        theta -= e.movementX * sensitivity;
+        phi -= e.movementY * sensitivity;
+        phi = Math.max(-1.4, Math.min(1.4, phi));
+        camera.position.set(
+          controls.target.x + radius * Math.cos(phi) * Math.sin(theta),
+          controls.target.y + radius * Math.sin(phi),
+          controls.target.z + radius * Math.cos(phi) * Math.cos(theta)
+        );
+        camera.lookAt(controls.target);
+      }
+    });
+
+    // ==================== BOSS AI ====================
+    function bossAI(dt) {
+      if(!state.boss || !state.boss.mesh || !state.active) return;
+      const boss = state.boss; const now = performance.now()/1000;
+      if(boss.mesh.userData) boss.hp = boss.mesh.userData.hp;
+      if(boss.hp <= 0) return;
+      state.bossRegenTimer += dt;
+      if(state.bossRegenTimer >= 1.0) {
+        state.bossRegenTimer -= 1.0;
+        boss.mesh.userData.hp = Math.min(boss.mesh.userData.max, boss.mesh.userData.hp + 1000);
+        boss.hp = boss.mesh.userData.hp;
+      }
+      const hpPercent = boss.hp / boss.max;
+      if(hpPercent <= 0.5 && !state.bossSkill4Triggered.hp50) { state.bossSkill4Triggered.hp50 = true; executeBossSkill4(); }
+      if(hpPercent <= 0.25 && !state.bossSkill4Triggered.hp25) { state.bossSkill4Triggered.hp25 = true; executeBossSkill4(); }
+      if(hpPercent <= 0.1 && !state.bossSkill4Triggered.hp10) { state.bossSkill4Triggered.hp10 = true; executeBossSkill4(); }
+      if(boss.castTime > 0 && now >= boss.castTime) {
+        if(boss.currentSkill === 4) executeBossSkill4();
+        else executeBossSkill(boss.currentSkill);
+        boss.castTime = 0; boss.currentSkill = null; boss.lastSkillTime = now;
+      }
+      if(boss.currentSkill === null && now - boss.lastSkillTime >= boss.skillCooldown) {
+        const rand = Math.random();
+        boss.currentSkill = rand < 0.05 ? 4 : (rand < 0.20 ? 3 : (rand < 0.60 ? 1 : 2));
+        boss.castTime = now + 1.0;
+      }
+    }
+
+    function executeBossSkill(skill) {
+      if(!state.boss || !state.boss.mesh) return;
+      const bossPos = state.boss.mesh.position.clone();
+      const targetPos = player.position.clone();
+      const dir = targetPos.clone().sub(bossPos).normalize();
+      if(skill === 1) {
+        const proj = createProjectile(bossPos.clone().add(new THREE.Vector3(0,3,0)), dir, 20, 0xff0000, 1.5, 3, (p)=>explosion(p.clone(),'#ff4444',3,0.4,0.3));
+        proj.userData.isBossProjectile = true;
+        proj.userData.onHit = (p) => { damagePlayer(5000); shockwave(p, 5, 0xff0000, 1); explosion(p,'#ff0000',20,0.6,0.8); };
+      } else if(skill === 2) {
+        const proj = createProjectile(bossPos.clone().add(new THREE.Vector3(0,3,0)), dir, 18, 0x330000, 1.2, 3, (p)=>explosion(p.clone(),'#220000',2,0.3,0.2));
+        const aura = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 16), new THREE.MeshBasicMaterial({color:0xff0000, blending:THREE.AdditiveBlending, transparent:true, opacity:0.5}));
+        proj.add(aura);
+        proj.userData.isBossProjectile = true;
+        proj.userData.onHit = (p) => { damagePlayer(3000); shockwave(p, 4, 0x880000, 1); explosion(p,'#ff2222',15,0.5,0.6); };
+      } else if(skill === 3) {
+        const duration = 5;
+        let tickCount = 0;
+        const interval = setInterval(() => {
+          if(tickCount >= duration || !state.active) { clearInterval(interval); return; }
+          damagePlayer(2000);
+          for(let i=0;i<20;i++) {
+            const from = bossPos.clone().add(new THREE.Vector3((Math.random()-0.5)*10, Math.random()*8, (Math.random()-0.5)*10));
+            const to = player.position.clone().add(new THREE.Vector3((Math.random()-0.5)*4, Math.random()*4, (Math.random()-0.5)*4));
+            lightning(from, to, Math.random()<0.5?0xff0000:0x220000, 0.3);
+          }
+          explosion(player.position, '#ff4400', 5, 0.3, 0.3);
+          tickCount++;
+        }, 1000);
+        const obj = { intervalId: interval };
+        state.particles.push(obj);
+        setTimeout(() => { clearInterval(interval); const i = state.particles.indexOf(obj); if(i > -1) state.particles.splice(i,1); }, duration*1000+200);
+        setSky('#220000', 0.5); setTimeout(()=> setSky('#4a4a4a', 1), 500);
+      }
+    }
+
+    function executeBossSkill4() {
+      if(!state.boss || !state.boss.mesh || !state.active) return;
+      const centerPos = new THREE.Vector3(0, 30, 0);
+      setSky('#1a0000', 0.5);
+      const giantOrb = new THREE.Group();
+      for(let i=0;i<40;i++) {
+        const mini = sprite('#ff2200', 1.5);
+        mini.position.set((Math.random()-0.5)*6, (Math.random()-0.5)*6, (Math.random()-0.5)*6);
+        giantOrb.add(mini);
+      }
+      giantOrb.add(new THREE.Mesh(new THREE.SphereGeometry(3, 32, 32), new THREE.MeshBasicMaterial({color:0x330000, blending:THREE.AdditiveBlending, emissive:0xff0000})));
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(4, 0.3, 16, 48), new THREE.MeshBasicMaterial({color:0xff0000, blending:THREE.AdditiveBlending}));
+      outerRing.rotation.x = Math.PI/2;
+      giantOrb.add(outerRing);
+      giantOrb.position.copy(centerPos);
+      giantOrb.userData = {life: 7, maxLife: 7};
+      scene.add(giantOrb); state.particles.push(giantOrb);
+      const duration = 7;
+      let tickCount = 0;
+      const interval = setInterval(() => {
+        if(tickCount >= Math.floor(duration/0.3) || !state.active) { clearInterval(interval); return; }
+        damagePlayer(2000 * 0.3);
+        for(let i=0;i<40;i++) {
+          const angle = Math.random()*Math.PI*2, phi = Math.random()*Math.PI, dist = 20+Math.random()*60;
+          const to = centerPos.clone().add(new THREE.Vector3(Math.sin(phi)*Math.cos(angle)*dist, -Math.cos(phi)*dist*0.8, Math.sin(phi)*Math.sin(angle)*dist));
+          to.y = Math.max(0, to.y); to.x = Math.max(-60, Math.min(60, to.x)); to.z = Math.max(-60, Math.min(60, to.z));
+          lightning(centerPos.clone().add(new THREE.Vector3((Math.random()-0.5)*8, (Math.random()-0.5)*4, (Math.random()-0.5)*8)), to, 0xff0000, 0.5, 0.2);
+          explosion(to, '#ff2222', 3, 0.25, 0.4);
+        }
+        tickCount++;
+      }, 300);
+      const obj = { intervalId: interval };
+      state.particles.push(obj);
+      setTimeout(() => {
+        clearInterval(interval);
+        const i = state.particles.indexOf(obj);
+        if(i > -1) state.particles.splice(i,1);
+        setSky('#4a4a4a', 2);
+      }, duration*1000+200);
+    }
+
+    // ==================== SELECTION ====================
+    document.querySelectorAll('.champion-card').forEach(c => c.addEventListener('click', ()=>{
+      const champ = c.dataset.champ;
+      state.champion = champ; state.playerHP = state.maxHP; state.dummyHP = state.maxDummy; state.combo = 0;
+      state.active = true;
+      state.enemies.forEach(e=>scene.remove(e)); state.enemies = [];
+      state.particles.forEach(p=>{scene.remove(p.mesh||p); if(p.geometry)p.geometry.dispose(); if(p.intervalId) clearInterval(p.intervalId);}); state.particles=[];
+      if(state.bigMomCloud){scene.remove(state.bigMomCloud); state.bigMomCloud=null;}
+      if(state.bigMomSun){scene.remove(state.bigMomSun); state.bigMomSun=null;}
+      if(champ==='bigmom') createCompanions();
+      if(state.boss && state.boss.mesh) { scene.remove(state.boss.mesh); state.boss = null; }
+      document.getElementById('bossHPContainer').style.display = 'none';
+      for(let i=0;i<10;i++) spawnEnemy((Math.random()-0.5)*80, (Math.random()-0.5)*80);
+      spawnBoss();
+      state.deadQueue = [];
+      state.dashCooldown = 0;
+      state.bossRegenTimer = 0;
+      document.getElementById('dashIndicator').style.display = 'block';
+      document.getElementById('selectScreen').style.display='none';
+      document.getElementById('deathOverlay').style.display='none';
+      scene.background = new THREE.Color(0x4a4a4a); state.skyTarget = null;
+      updateUI();
+      renderer.domElement.requestPointerLock();
+    }));
+    document.getElementById('respawnBtn').addEventListener('click', ()=>{
+      document.getElementById('deathOverlay').style.display='none';
+      document.getElementById('selectScreen').style.display='flex';
+      state.active = false;
+      document.exitPointerLock();
+    });
+
+    function updateUI() {
+      document.getElementById('playerHPBar').style.width = (state.playerHP/state.maxHP*100)+'%';
+      document.getElementById('playerHPText').textContent = Math.ceil(state.playerHP)+' / '+state.maxHP;
+      document.getElementById('dummyHPBar').style.width = (state.dummyHP/state.maxDummy*100)+'%';
+      document.getElementById('dummyHPText').textContent = 'Dummy: '+Math.ceil(state.dummyHP)+' / '+state.maxDummy;
+      document.getElementById('comboDisplay').textContent = Math.floor(state.combo);
+      for(let i=1;i<=4;i++) {
+        const el = document.getElementById('slot'+i), cd = state.cooldowns[i];
+        el.classList.toggle('ready', cd<=0);
+        if(cd>0) { let ov = el.querySelector('.cd-overlay'); if(!ov) { ov = document.createElement('div'); ov.className='cd-overlay'; el.appendChild(ov); } ov.textContent = cd.toFixed(1)+'s'; }
+        else { const ov = el.querySelector('.cd-overlay'); if(ov) ov.remove(); }
+      }
+      updateBossUI();
+      document.getElementById('dashIndicator').style.display = state.dashCooldown <= 0 ? 'block' : 'none';
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.1, 1/60);
+      if(state.active) {
+        const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir); camDir.y = 0; camDir.normalize();
+        const spd = 10, f = camDir.clone();
+        const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0,1,0)).normalize();
+        if(keys['w']) player.position.addScaledVector(f, spd*dt);
+        if(keys['s']) player.position.addScaledVector(f, -spd*dt);
+        if(keys['a']) player.position.addScaledVector(r, -spd*dt);
+        if(keys['d']) player.position.addScaledVector(r, spd*dt);
+        player.position.x = Math.max(-58, Math.min(58, player.position.x));
+        player.position.z = Math.max(-58, Math.min(58, player.position.z));
+        if(player.position.y>0) player.position.y = Math.max(0, player.position.y - 15*dt);
+        player.rotation.y = Math.atan2(camDir.x, camDir.z);
+        controls.target.lerp(player.position.clone().add(new THREE.Vector3(0,2,0)), 0.15);
+        for(let i=1;i<=4;i++) if(state.cooldowns[i]>0) state.cooldowns[i] -= dt;
+        if(state.dashCooldown > 0) state.dashCooldown -= dt;
+        if(state.combo>0 && performance.now()/1000 - state.lastDmg > 3) state.combo = 0;
+
+        bossAI(dt);
+
+        for(const e of state.enemies) {
+          if(e.userData.isBoss) continue;
+          const dist = e.position.distanceTo(player.position);
+          if(dist<12 && dist>1.5) e.position.addScaledVector(player.position.clone().sub(e.position).normalize(), 3*dt);
+          if(dist<2.5 && e.userData.atkCd<=0) {
+            state.playerHP -= 1000; e.userData.atkCd = 1.5;
+            explosion(player.position.clone().add(new THREE.Vector3(0,1.5,0)), '#ff4444', 5, 0.25, 0.5);
+            if(state.playerHP<=0) { state.active=false; document.getElementById('deathOverlay').style.display='flex'; document.exitPointerLock(); }
+          }
+          if(e.userData.atkCd>0) e.userData.atkCd -= dt;
+        }
+        if(state.enemies.filter(e => !e.userData.isBoss).length < 12 && Math.random()<0.01) {
+          const ang = Math.random()*Math.PI*2, dist = 25+Math.random()*30;
+          spawnEnemy(Math.cos(ang)*dist, Math.sin(ang)*dist);
+        }
+
+        for(let i=state.deadQueue.length-1; i>=0; i--) {
+          const q = state.deadQueue[i];
+          if(performance.now()/1000 >= q.respawnTime) {
+            if(q.type === 'boss') spawnBoss();
+            else spawnEnemy(q.position.x, q.position.z);
+            state.deadQueue.splice(i,1);
+          }
+        }
+
+        for(let i=state.particles.length-1;i>=0;i--) {
+          const p = state.particles[i]; const obj = p.mesh || p;
+          if(p.intervalId) continue;
+          if(!obj.userData) continue;
+          obj.userData.life -= dt;
+          if(obj.userData.life<=0) {
+            scene.remove(obj); if(obj.geometry) obj.geometry.dispose(); if(obj.material) obj.material.dispose();
+            if(obj.userData._trail) clearInterval(obj.userData._trail);
+            state.particles.splice(i,1);
+          } else {
+            const ratio = obj.userData.life / obj.userData.maxLife;
+            if(obj.material) obj.material.opacity = ratio;
+            if(obj.userData.vel) obj.position.add(obj.userData.vel.clone().multiplyScalar(dt));
+            if(obj.userData.expand) obj.scale.setScalar(obj.scale.x + obj.userData.expand*dt);
+            if(obj.userData.onReachCenter && obj.position.distanceTo(new THREE.Vector3(0,obj.position.y,0)) < 8) {
+              obj.userData.onReachCenter(obj.position.clone());
+              obj.userData.life = 0;
+            }
+            if(obj.userData.onHitAction) {
+              if(obj.position.y <= 0.5) {
+                obj.userData.onHitAction(obj.position.clone().setY(0));
+                obj.userData.life = 0;
+              }
+            }
+            if(obj.userData.onHit) {
+              let hit = false;
+              if(!obj.userData.isBossProjectile && obj.position.distanceTo(dummy.position)<3) {
+                obj.userData.onHit(obj.position.clone()); hit = true;
+              }
+              if(!hit && state.boss?.mesh && obj.userData.isPlayerProjectile && obj.position.distanceTo(state.boss.mesh.position)<3) {
+                state.boss.mesh.userData.hp -= 10000;
+                lifestealFromBoss(); updateBossUI();
+                if(state.boss.mesh.userData.hp <= 0) killEnemy(state.boss.mesh);
+                obj.userData.onHit(obj.position.clone()); hit = true;
+              }
+              if(!hit && obj.userData.isBossProjectile && obj.position.distanceTo(player.position)<3) {
+                obj.userData.onHit(obj.position.clone()); hit = true;
+              }
+              if(!hit) {
+                for(const e of state.enemies) {
+                  if(obj.position.distanceTo(e.position)<3) {
+                    if(e.userData.isBoss && obj.userData.isPlayerProjectile) {
+                      e.userData.hp -= 10000;
+                      lifestealFromBoss(); updateBossUI();
+                      if(e.userData.hp <= 0) killEnemy(e);
+                    }
+                    obj.userData.onHit(obj.position.clone());
+                    break;
+                  }
+                }
+              }
+              if(hit) obj.userData.life = 0;
+            }
+          }
+        }
+        updateCompanions();
+        if(state.skyTarget) {
+          state.skyProgress += dt/state.skyTime;
+          if(state.skyProgress>=1) { scene.background = state.skyTarget; state.skyTarget = null; }
+          else scene.background = new THREE.Color().lerpColors(new THREE.Color(scene.background), state.skyTarget, state.skyProgress);
+        }
+        if(state.shakeDuration>0) {
+          state.shakeDuration -= dt*1000;
+          const i = state.shakeIntensity * Math.max(0, state.shakeDuration/1000);
+          camera.position.x += (Math.random()-0.5)*i*0.15;
+          camera.position.y += (Math.random()-0.5)*i*0.1;
+          camera.position.z += (Math.random()-0.5)*i*0.15;
+        }
+        updateUI();
+      }
+      controls.update();
+      composer.render();
+    }
+    window.addEventListener('resize', ()=>{
+      camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+    });
+    animate();
+  </script>
+</body>
+</html>
